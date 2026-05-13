@@ -1,0 +1,20 @@
+# Binaries
+bin/
+*.exe
+
+# Env / secrets
+.env
+.env.local
+
+# Coverage
+*.out
+coverage.html
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

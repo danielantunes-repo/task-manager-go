@@ -15,5 +15,21 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      PORT: 8080
+      DATABASE_URL: postgres://taskmanager:taskmanager@postgres:5432/taskmanager?sslmode=disable
+      JWT_SECRET: change-me-please-use-a-32-byte-random-string
+      JWT_TTL: 1h
+      CORS_ORIGINS: http://localhost:3000
+      LOG_LEVEL: info
+    ports:
+      - "8080:8080"
+
 volumes:
   postgres_data:

@@ -17,6 +17,7 @@ import (
 	"github.com/dapjw/taskmanager/internal/config"
 	"github.com/dapjw/taskmanager/internal/database"
 	"github.com/dapjw/taskmanager/internal/middleware"
+	"github.com/dapjw/taskmanager/internal/project"
 	"github.com/dapjw/taskmanager/internal/user"
 )
 
@@ -82,6 +83,11 @@ func main() {
 	authed := r.Group("/api/v1")
 	authed.Use(middleware.AuthRequired(jm))
 	user.RegisterProtectedRoutes(authed, userHandler)
+
+	projectRepo := project.NewRepository(db)
+	projectSvc := project.NewService(projectRepo)
+	projectHandler := project.NewHandler(projectSvc)
+	project.RegisterRoutes(authed, projectHandler)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

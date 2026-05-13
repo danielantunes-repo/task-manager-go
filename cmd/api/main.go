@@ -13,21 +13,30 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
+	"github.com/dapjw/taskmanager/internal/auth"
 	"github.com/dapjw/taskmanager/internal/config"
 	"github.com/dapjw/taskmanager/internal/database"
+	"github.com/dapjw/taskmanager/internal/middleware"
+	"github.com/dapjw/taskmanager/internal/user"
 )
 
 func main() {
 	_ = godotenv.Load()
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	slog.SetDefault(logger)
-
 	cfg, err := config.Load()
 	if err != nil {
-		logger.Error("config load failed", "err", err)
+		slog.Error("config load failed", "err", err)
 		os.Exit(1)
 	}
+
+	var handler slog.Handler
+	if cfg.AppEnv == "production" {
+		handler = slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: parseLevel(cfg.LogLevel)})
+	} else {
+		handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: parseLevel(cfg.LogLevel)})
+	}
+	logger := slog.New(handler)
+	slog.SetDefault(logger)
 
 	db, err := database.Connect(cfg.DatabaseURL, cfg.AppEnv)
 	if err != nil {
@@ -40,10 +49,14 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	r := gin.New()
+	r.Use(
+		middleware.RequestID(),
+		middleware.Logger(logger),
+		middleware.Recovery(logger),
+		middleware.CORS(cfg.CORSOrigins),
+	)
 
-	r.GET("/healthz", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
+	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	r.GET("/readyz", func(c *gin.Context) {
 		sqlDB, err := db.DB()
 		if err != nil {
@@ -56,6 +69,19 @@ func main() {
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+
+	jm := auth.NewJWTManager(cfg.JWTSecret, cfg.JWTTTL)
+
+	userRepo := user.NewRepository(db)
+	userSvc := user.NewService(userRepo, jm)
+	userHandler := user.NewHandler(userSvc)
+
+	api := r.Group("/api/v1")
+	user.RegisterPublicRoutes(api, userHandler)
+
+	authed := r.Group("/api/v1")
+	authed.Use(middleware.AuthRequired(jm))
+	user.RegisterProtectedRoutes(authed, userHandler)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -82,4 +108,17 @@ func main() {
 		logger.Error("shutdown error", "err", err)
 	}
 	logger.Info("shutdown complete")
+}
+
+func parseLevel(s string) slog.Level {
+	switch s {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
 }

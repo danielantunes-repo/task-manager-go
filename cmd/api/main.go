@@ -14,6 +14,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/dapjw/taskmanager/internal/auth"
+	"github.com/dapjw/taskmanager/internal/comment"
 	"github.com/dapjw/taskmanager/internal/config"
 	"github.com/dapjw/taskmanager/internal/database"
 	"github.com/dapjw/taskmanager/internal/middleware"
@@ -94,6 +95,11 @@ func main() {
 	taskSvc := task.NewService(taskRepo, projectRepo)
 	taskHandler := task.NewHandler(taskSvc)
 	task.RegisterRoutes(authed, taskHandler)
+
+	commentRepo := comment.NewRepository(db)
+	commentSvc := comment.NewService(commentRepo, taskRepo, projectRepo)
+	commentHandler := comment.NewHandler(commentSvc)
+	comment.RegisterRoutes(authed, commentHandler)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

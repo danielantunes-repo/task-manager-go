@@ -18,6 +18,7 @@ import (
 	"github.com/dapjw/taskmanager/internal/database"
 	"github.com/dapjw/taskmanager/internal/middleware"
 	"github.com/dapjw/taskmanager/internal/project"
+	"github.com/dapjw/taskmanager/internal/task"
 	"github.com/dapjw/taskmanager/internal/user"
 )
 
@@ -88,6 +89,11 @@ func main() {
 	projectSvc := project.NewService(projectRepo)
 	projectHandler := project.NewHandler(projectSvc)
 	project.RegisterRoutes(authed, projectHandler)
+
+	taskRepo := task.NewRepository(db)
+	taskSvc := task.NewService(taskRepo, projectRepo)
+	taskHandler := task.NewHandler(taskSvc)
+	task.RegisterRoutes(authed, taskHandler)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
